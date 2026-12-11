@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Research design overview for an exploratory, two-source analysis of Washington, D.C. bikeshare demand and OD flows.">
+  <title>Urban Bikeshare Spatiotemporal Flow — Project Design</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172433;
+      --muted: #526476;
+      --line: #d7e0e8;
+      --paper: #ffffff;
+      --wash: #f3f7fa;
+      --blue: #1769aa;
+      --teal: #008b8b;
+      --orange: #e8892d;
+      --blue-pale: #e8f2fb;
+      --teal-pale: #e5f5f2;
+      --orange-pale: #fff1e2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #eaf0f4;
+      color: var(--ink);
+      font: 15px/1.55 "Segoe UI", Arial, sans-serif;
+    }
+    main { max-width: 1000px; margin: 28px auto; }
+    article {
+      background: var(--paper);
+      padding: 46px 58px;
+      margin: 0 0 22px;
+      box-shadow: 0 8px 26px rgba(22, 43, 62, .08);
+    }
+    h1, h2, h3 { line-height: 1.2; margin-top: 0; }
+    h1 { font-size: 39px; letter-spacing: -.8px; max-width: 760px; margin-bottom: 15px; }
+    h2 { font-size: 24px; margin: 0 0 17px; }
+    h3 { font-size: 16px; margin: 0 0 7px; }
+    p { margin: 0 0 12px; }
+    a { color: var(--blue); }
+    .eyebrow {
+      color: var(--teal);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      margin-bottom: 13px;
+    }
+    .lede { color: var(--muted); font-size: 18px; max-width: 760px; }
+    .rule { height: 4px; width: 76px; background: var(--teal); margin: 23px 0; }
+    .small, .caption { color: var(--muted); font-size: 12px; }
+    .caption { margin-top: 7px; }
+    .grid { display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); margin: 22px 0; }
+    .grid.two { grid-template-columns: repeat(2, 1fr); }
+    .box {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 15px 16px;
+      background: var(--paper);
+    }
+    .tint-blue { background: var(--blue-pale); border-color: #c8dcec; }
+    .tint-teal { background: var(--teal-pale); border-color: #c3e3dc; }
+    .tint-orange { background: var(--orange-pale); border-color: #f3dcc3; }
+    .kpi { font-size: 27px; font-weight: 700; line-height: 1.1; color: var(--blue); margin-bottom: 5px; }
+    .kpi-label { font-size: 12px; color: var(--muted); }
+    .question { border-left: 3px solid var(--teal); padding-left: 13px; margin: 12px 0; }
+    .diagram {
+      width: 100%;
+      display: block;
+      background: var(--wash);
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 10px;
+      margin: 17px 0 8px;
+    }
+    .diagram text { font-family: "Segoe UI", Arial, sans-serif; fill: var(--ink); }
+    .diagram .label { font-size: 17px; font-weight: 700; }
+    .diagram .sub { font-size: 13px; fill: var(--muted); }
+    .diagram .step { font-size: 14px; font-weight: 650; }
+    .diagram .arrow { stroke: #718496; stroke-width: 2; fill: none; }
+    .figure-img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 8px; }
+    table { border-collapse: collapse; width: 100%; margin: 14px 0; }
+    th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+    th { background: var(--wash); font-size: 12px; }
+    ul, ol { padding-left: 21px; margin: 7px 0 12px; }
+    li { margin: 4px 0; }
+    .callout {
+      border-left: 4px solid var(--orange);
+      background: var(--orange-pale);
+      padding: 12px 15px;
+      margin: 15px 0;
+    }
+    .footer { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 11px; color: var(--muted); font-size: 11px; }
+    code { background: var(--wash); padding: 1px 4px; border-radius: 3px; font-family: Consolas, monospace; font-size: .92em; }
+    @media (max-width: 720px) {
+      main { margin: 0; }
+      article { padding: 30px 22px; margin-bottom: 12px; }
+      h1 { font-size: 32px; }
+      .grid, .grid.two { grid-template-columns: 1fr; }
+      .diagram { overflow-x: auto; }
+    }
+    @page { size: A4; margin: 15mm 15mm 16mm; }
+    @media print {
+      body { background: #fff; font-size: 10pt; }
+      main { max-width: none; margin: 0; }
+      article { box-shadow: none; margin: 0; padding: 0; }
+      article + article { break-before: page; }
+      .diagram, .box, .callout, table, figure { break-inside: avoid; }
+      h2, h3 { break-after: avoid; }
+      a { color: inherit; text-decoration: none; }
+      .print-break { break-before: page; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <article>
+    <p class="eyebrow">Research project design · Urban mobility · Washington, D.C.</p>
+    <h1>Urban Bikeshare Spatiotemporal Flow</h1>
+    <p class="lede">A two-source, exploratory data-science project that pairs citywide temporal demand patterns with trip-level spatial flows—without conflating their different units of observation.</p>
+    <div class="rule"></div>
+    <p>This project asks how bikeshare use varies over the day, across weather conditions, and between station clusters. It turns public ride-count data and historical trip records into a reproducible analysis workflow and an interactive visual product.</p>
+    <div class="grid">
+      <div class="box tint-blue"><div class="kpi">3.29M</div><div class="kpi-label">UCI rides · 2011–2012</div></div>
+      <div class="box tint-teal"><div class="kpi">2.03M</div><div class="kpi-label">Capital Bikeshare trips · 2012</div></div>
+      <div class="box tint-orange"><div class="kpi">97,503</div><div class="kpi-label">aggregated OD-hour flows</div></div>
+    </div>
+    <h2>Study questions</h2>
+    <p class="question"><strong>RQ1 · Temporal rhythm.</strong> How do average hourly ride profiles differ between working and non-working days?</p>
+    <p class="question"><strong>RQ2 · Weather and unusual days.</strong> How does average daily demand vary across the UCI weather categories, and which observations warrant follow-up?</p>
+    <p class="question"><strong>RQ3 · Spatial connectivity.</strong> Which high-use station clusters connect through distinct hour-specific origin-destination flows?</p>
+    <p class="small">The design is descriptive and exploratory. It is intended to characterize patterns and support further investigation, not to estimate causal effects.</p>
+    <div class="footer">Project design overview · English edition · Source code, notebook, and dashboard are maintained in this repository.</div>
+  </article>
+
+  <article>
+    <p class="eyebrow">01 · Data architecture</p>
+    <h2>Complementary sources, separate analytical roles</h2>
+    <p>The inputs differ in time span, geography, and granularity. The analysis preserves that boundary: UCI aggregates support the temporal workstream, while Capital Bikeshare trip records support spatial OD analysis.</p>
+    <svg class="diagram" viewBox="0 0 900 390" role="img" aria-labelledby="arch-title arch-desc">
+      <title id="arch-title">Two-source bikeshare analysis architecture</title>
+      <desc id="arch-desc">UCI hourly and daily counts feed temporal summaries and an ECharts dashboard. Capital Bikeshare trips are enriched with station coordinates, aggregated into zones and hourly OD flows, and rendered in Kepler.gl. The workstreams are not joined at the individual trip level.</desc>
+      <defs>
+        <marker id="arch-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#718496"/></marker>
+      </defs>
+      <rect x="22" y="38" width="255" height="112" rx="12" fill="#e8f2fb" stroke="#a9c8e1"/>
+      <text x="42" y="70" class="label">UCI Bike Sharing</text>
+      <text x="42" y="98" class="sub">hour.csv · day.csv</text>
+      <text x="42" y="121" class="sub">hourly / daily aggregates</text>
+      <rect x="335" y="38" width="250" height="112" rx="12" fill="#f3f7fa" stroke="#cbd8e2"/>
+      <text x="355" y="70" class="label">Temporal analysis</text>
+      <text x="355" y="98" class="sub">day-type profiles · weather</text>
+      <text x="355" y="121" class="sub">robust anomaly screening</text>
+      <rect x="642" y="38" width="235" height="112" rx="12" fill="#e5f5f2" stroke="#a9d8cd"/>
+      <text x="662" y="70" class="label">ECharts dashboard</text>
+      <text x="662" y="98" class="sub">time &amp; weather panels</text>
+      <text x="662" y="121" class="sub">derived metrics JSON</text>
+      <path d="M277 94 H325" class="arrow" marker-end="url(#arch-arrow)"/>
+      <path d="M585 94 H632" class="arrow" marker-end="url(#arch-arrow)"/>
+
+      <rect x="22" y="222" width="255" height="126" rx="12" fill="#fff1e2" stroke="#efcfac"/>
+      <text x="42" y="254" class="label">Capital Bikeshare</text>
+      <text x="42" y="282" class="sub">2012 quarterly trip records</text>
+      <text x="42" y="305" class="sub">station IDs / names, timestamps</text>
+      <text x="42" y="328" class="sub">no coordinates in trip CSVs</text>
+      <rect x="335" y="222" width="250" height="126" rx="12" fill="#f3f7fa" stroke="#cbd8e2"/>
+      <text x="355" y="254" class="label">Coordinate enrichment</text>
+      <text x="355" y="282" class="sub">GBFS ID → unique name</text>
+      <text x="355" y="305" class="sub">→ confidence-filtered geocoding</text>
+      <text x="355" y="328" class="sub">match audit retained locally</text>
+      <rect x="642" y="222" width="235" height="126" rx="12" fill="#e5f5f2" stroke="#a9d8cd"/>
+      <text x="662" y="254" class="label">Spatial OD map</text>
+      <text x="662" y="282" class="sub">K-Means zones · hourly OD</text>
+      <text x="662" y="305" class="sub">Kepler.gl polygons &amp; 3D arcs</text>
+      <text x="662" y="328" class="sub">interactive 24-hour timeline</text>
+      <path d="M277 285 H325" class="arrow" marker-end="url(#arch-arrow)"/>
+      <path d="M585 285 H632" class="arrow" marker-end="url(#arch-arrow)"/>
+      <path d="M293 164 V208" stroke="#9baab6" stroke-dasharray="5 6" fill="none"/>
+      <text x="305" y="189" class="sub">separate units; no row-level join</text>
+    </svg>
+    <p class="caption">Figure 1. The dashboard presents two evidence streams side by side. There is no asserted record-level linkage between the UCI aggregates and Capital Bikeshare trips.</p>
+
+    <table>
+      <thead><tr><th>Dataset</th><th>Observation unit</th><th>Role in this project</th></tr></thead>
+      <tbody>
+        <tr><td>UCI Bike Sharing Dataset</td><td>Hourly and daily counts, 2011–2012</td><td>Day-type profiles, weather-group means, demand totals, anomaly screening</td></tr>
+        <tr><td>Capital Bikeshare trip records</td><td>Individual trips, 2012</td><td>Station usage, spatial clustering, origin-destination-hour counts</td></tr>
+        <tr><td>GBFS station information</td><td>Station metadata and current coordinates</td><td>Coordinate lookup for historical station IDs and names</td></tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article>
+    <p class="eyebrow">02 · Methods</p>
+    <h2>From raw observations to interpretable patterns</h2>
+    <div class="grid two">
+      <section class="box tint-blue">
+        <h3>Temporal demand</h3>
+        <ul>
+          <li>Group hourly counts by working-day status and hour.</li>
+          <li>Summarize daily casual, registered, and total rides by weather situation.</li>
+          <li>Compare daily demand with a rolling median and median absolute deviation (MAD).</li>
+        </ul>
+      </section>
+      <section class="box tint-teal">
+        <h3>Spatial flow</h3>
+        <ul>
+          <li>Resolve historical station IDs to coordinates and retain a match-method audit.</li>
+          <li>Project coordinates to EPSG:32618 before distance-based K-Means clustering.</li>
+          <li>Keep the busiest zones; aggregate cross-zone flows by hour and suppress counts below two.</li>
+        </ul>
+      </section>
+    </div>
+    <svg class="diagram" viewBox="0 0 900 190" role="img" aria-labelledby="pipe-title pipe-desc">
+      <title id="pipe-title">Spatial OD processing pipeline</title>
+      <desc id="pipe-desc">Historical trip files are validated, stations are matched to coordinates, locations are projected and clustered, frequent zones are selected, trips are aggregated by origin, destination, and hour, and a compact Kepler.gl map is exported.</desc>
+      <defs>
+        <marker id="pipe-arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#718496"/></marker>
+      </defs>
+      <g>
+        <rect x="12" y="53" width="130" height="78" rx="9" fill="#fff1e2" stroke="#efcfac"/>
+        <text x="77" y="83" text-anchor="middle" class="step">2012 trips</text><text x="77" y="106" text-anchor="middle" class="sub">chunked CSV</text>
+        <path d="M143 92 H166" class="arrow" marker-end="url(#pipe-arrow)"/>
+        <rect x="171" y="53" width="130" height="78" rx="9" fill="#e8f2fb" stroke="#a9c8e1"/>
+        <text x="236" y="83" text-anchor="middle" class="step">Match stations</text><text x="236" y="106" text-anchor="middle" class="sub">ID / name / geo</text>
+        <path d="M302 92 H325" class="arrow" marker-end="url(#pipe-arrow)"/>
+        <rect x="330" y="53" width="130" height="78" rx="9" fill="#f3f7fa" stroke="#cbd8e2"/>
+        <text x="395" y="83" text-anchor="middle" class="step">Cluster</text><text x="395" y="106" text-anchor="middle" class="sub">150 K-Means zones</text>
+        <path d="M461 92 H484" class="arrow" marker-end="url(#pipe-arrow)"/>
+        <rect x="489" y="53" width="130" height="78" rx="9" fill="#e5f5f2" stroke="#a9d8cd"/>
+        <text x="554" y="83" text-anchor="middle" class="step">Aggregate OD</text><text x="554" y="106" text-anchor="middle" class="sub">top 110 · by hour</text>
+        <path d="M620 92 H643" class="arrow" marker-end="url(#pipe-arrow)"/>
+        <rect x="648" y="53" width="130" height="78" rx="9" fill="#fff1e2" stroke="#efcfac"/>
+        <text x="713" y="83" text-anchor="middle" class="step">Export map</text><text x="713" y="106" text-anchor="middle" class="sub">Kepler.gl HTML</text>
+      </g>
+      <text x="12" y="163" class="sub">The map flow key is (origin cluster, destination cluster, hour); low-frequency flows are filtered before export.</text>
+    </svg>
+    <p class="caption">Figure 2. Spatial processing reduces trip-level records to a compact, time-aware OD representation suitable for browser-based exploration.</p>
+    <div class="callout"><strong>Interpretation rule:</strong> MAD-based outliers are review candidates, not verified events. Weather-group means are associations in the observed data, not causal weather effects.</div>
+  </article>
+
+  <article>
+    <p class="eyebrow">03 · Findings and product</p>
+    <h2>Observed signals and visual outputs</h2>
+    <div class="grid">
+      <div class="box"><div class="kpi">3,292,679</div><div class="kpi-label">UCI rides summed over the 2011–2012 hourly records</div></div>
+      <div class="box"><div class="kpi">191 → 110</div><div class="kpi-label">Historical station IDs represented; frequent spatial zones retained</div></div>
+      <div class="box"><div class="kpi">7.01 MiB</div><div class="kpi-label">Approximate standalone Kepler.gl export size</div></div>
+    </div>
+    <h3>Temporal pattern</h3>
+    <p>In the UCI hourly averages, working-day demand concentrates around the morning commute and late afternoon (08:00, 17:00, and 18:00). Non-working-day demand is broader and peaks around midday to early afternoon (12:00–14:00). Daily means are also grouped by the dataset's weather situation category.</p>
+    <h3>Spatial pattern</h3>
+    <p>Across 2,028,911 2012 Capital Bikeshare trips, the generated map contains 97,503 retained origin-destination-hour records. Its 110 frequent zones are shown as buffered cluster hulls; arc width, color, and elevation encode aggregated flow counts, with a time filter for hour-specific exploration.</p>
+    <figure>
+      <img class="figure-img" src="../assets/demo_preview.png" alt="Screenshot of the dark dashboard with temporal charts and an interactive Capital Bikeshare origin-destination map">
+      <figcaption class="caption">Figure 3. Project dashboard preview. The time-series and weather panels summarize UCI data; the map depicts aggregated Capital Bikeshare trip flows.</figcaption>
+    </figure>
+    <h3>Coordinate coverage</h3>
+    <p>All 4,057,822 trip endpoints in the supplied records were assigned coordinates: 185 historical stations matched by GBFS station ID, one by unique exact name, and five by the geocoding fallback. This supports map generation but does not independently validate the historical accuracy of each location.</p>
+    <p class="small">Counts and map size describe the project outputs generated from the supplied local data. Regenerating with different source files or station metadata may change them.</p>
+  </article>
+
+  <article>
+    <p class="eyebrow">04 · Validation and limitations</p>
+    <h2>What the results can—and cannot—support</h2>
+    <div class="grid two">
+      <section class="box tint-blue">
+        <h3>Data and implementation checks</h3>
+        <ul>
+          <li>Validate required trip and station columns before processing.</li>
+          <li>Report endpoint coordinate coverage and match methods.</li>
+          <li>Project coordinates to a local metric CRS for distance-based clustering.</li>
+          <li>Aggregate by explicit OD-hour keys and export compact browser-ready data.</li>
+          <li>Separate exploratory statistical flags from confirmed event labels.</li>
+        </ul>
+      </section>
+      <section class="box tint-orange">
+        <h3>Limitations to preserve</h3>
+        <ul>
+          <li>Current GBFS station coordinates may differ from 2012 locations.</li>
+          <li>Geocoded historical station names require manual review, even when a confidence threshold is met.</li>
+          <li>K-Means zones depend on cluster count and are not official neighborhood boundaries.</li>
+          <li>Filtering to frequent zones and flows changes which trips appear on the map.</li>
+          <li>The two datasets cannot be linked at trip level; neither stream establishes causality.</li>
+        </ul>
+      </section>
+    </div>
+    <div class="callout"><strong>Recommended next step for research use:</strong> compare matched locations with archived 2012 station inventories or authoritative historical maps, test alternative cluster counts and flow thresholds, and validate flagged dates against independent event records before making substantive claims.</div>
+    <h2>Reproducibility</h2>
+    <p>The repository includes a Jupyter notebook, coordinate-matching scripts, data-export scripts, a static dashboard, and generated map output. Raw trip CSVs, source UCI CSVs, and local station-match files are excluded from Git; users must obtain the sources separately and preserve their terms.</p>
+    <ol>
+      <li>Install the packages listed in <code>requirements.txt</code>.</li>
+      <li>Place source files in the local directories documented in the README.</li>
+      <li>Run <code>python code1.py --geocode-missing</code> to create the local station lookup.</li>
+      <li>Run <code>python scripts\generate_od_map.py --stations data\station_coordinates.csv</code> and <code>python scripts\generate_uci_metrics.py</code>.</li>
+      <li>Open <code>docs/index.html</code> locally or publish the <code>docs/</code> folder with GitHub Pages.</li>
+    </ol>
+    <h3>Data citation</h3>
+    <p>Hadi Fanaee-T and Joao Gama, “Event labeling combining ensemble detectors and background knowledge,” <em>Progress in Artificial Intelligence</em> (2013). DOI: <a href="https://doi.org/10.1007/s13748-013-0040-3">10.1007/s13748-013-0040-3</a>.</p>
+    <p class="small">Capital Bikeshare trip data should be cited and used according to the source attribution and terms supplied with the original download. Station-coordinate enrichment uses the supplied GBFS information and a limited geocoding fallback.</p>
+    <div class="footer">Companion resources: README.md · README.zh-CN.md · notebooks/01_spatiotemporal_mining.ipynb · docs/index.html</div>
+  </article>
+</main>
+</body>
+</html>
