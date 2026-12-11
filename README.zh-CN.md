@@ -54,7 +54,6 @@ UCI 汇总数据无法可靠地连接到 Capital Bikeshare 的每一笔订单；
 - 独立地图见 [`docs/kepler_od_map.html`](docs/kepler_od_map.html)，衍生时间指标见 [`docs/uci_metrics.json`](docs/uci_metrics.json)。
 - 仪表盘通过 CDN 加载 ECharts，绘制图表需要联网。
 
-该仓库的 GitHub Pages **尚未启用**。如需发布，请进入仓库 **Settings → Pages**，选择 **Deploy from a branch**，然后选择 `main` 分支和 `/docs` 目录。预期网址为 [deepyami.github.io/urban-bikeshare-spatiotemporal-flow](https://deepyami.github.io/urban-bikeshare-spatiotemporal-flow/)。
 
 ## 复现分析
 
