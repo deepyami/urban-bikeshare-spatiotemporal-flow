@@ -1,0 +1,12 @@
+# Raw source data (keep derived, browser-ready outputs under docs/)
+/2012-capitalbikeshare-tripdata/
+/bike+sharing+dataset/
+/data/
+*.zip
+
+# Python and notebook-generated files
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Generated large interactive maps are committed only after size review.
