@@ -54,7 +54,7 @@ The UCI aggregates cannot be reliably joined to individual Capital Bikeshare tri
 - The standalone [`docs/kepler_od_map.html`](docs/kepler_od_map.html) is the map export; [`docs/uci_metrics.json`](docs/uci_metrics.json) contains derived temporal metrics.
 - The dashboard uses ECharts from a CDN and therefore needs an internet connection to render its charts.
 
-GitHub Pages is **not yet enabled** for this repository. To publish the dashboard, open **Settings → Pages**, choose **Deploy from a branch**, then select `main` and `/docs`. The expected URL is [deepyami.github.io/urban-bikeshare-spatiotemporal-flow](https://deepyami.github.io/urban-bikeshare-spatiotemporal-flow/).
+
 
 ## Reproduce the analysis
 
