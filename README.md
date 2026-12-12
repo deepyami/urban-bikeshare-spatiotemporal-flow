@@ -4,20 +4,20 @@
 
 ## Research questions
 
-- How accurately can recent rentals, weather, and calendar features predict next-hour system-wide demand in the UCI data, and which inputs matter most for forecast accuracy?
-- Which Capital Bikeshare zones need bikes before peak hours, and which need empty docks?
+1. When does rental demand peak on working and non-working days?
+2. How does daily demand vary by weather category, and which days warrant closer inspection?
+3. Which Capital Bikeshare zones need bikes before peak hours, and which need empty docks?
+4. **How accurately can hourly demand be predicted from temporal and weather features, and which factors contribute most to prediction error?**
 
 ## Data-science snapshot
 
-Four-fold time-series cross-validation covered the 8,684 hours in 2012 with both demand lags available. The other 50 observed hours lacked at least one lag. Both metrics are in rentals per hour.
+**The random forest predicted next-hour demand with a mean absolute error of 33.99 rentals per hour**, compared with 96.61 for the historical weekday/hour mean. Four expanding quarterly folds (`TimeSeriesSplit`) covered the same 8,684 hours in 2012 for all three models. The other 50 observed hours lacked a 1-hour or 24-hour demand lag. [Executed forecasting section](notebooks/01_spatiotemporal_mining.ipynb#Next-hour-demand-forecasting) · [Live dashboard](https://deepyami.github.io/urban-bikeshare-spatiotemporal-flow/#forecast) · [Fold scores](docs/next_hour_forecast.json)
 
-| Next-hour demand model | RMSE | MAE |
+| Next-hour demand model | MAE (rentals/hour) | RMSE (rentals/hour) |
 | --- | ---: | ---: |
-| Baseline (historical mean for the same weekday and hour) | 140.84 | 96.61 |
-| Ridge regression | 76.38 | 51.41 |
-| **Random forest** | **58.30** | **33.99** |
-
-The random forest reduced RMSE by **58.6%** against the historical mean. [Live forecast dashboard](https://deepyami.github.io/urban-bikeshare-spatiotemporal-flow/#forecast) · [Fold scores](docs/next_hour_forecast.json)
+| Baseline (historical weekday/hour mean) | 96.61 | 140.84 |
+| Ridge regression | 51.41 | 76.38 |
+| **Random forest** | **33.99** | **58.30** |
 
 | Evidence | Observed result |
 | --- | --- |
@@ -132,7 +132,7 @@ docs/
   kepler_od_map.html             Aggregated interactive OD map
   research_project_design_en.*   English project design report (HTML/PDF)
 notebooks/
-  01_spatiotemporal_mining.ipynb EDA, clustering assessment, and OD workflow
+  01_spatiotemporal_mining.ipynb EDA, clustering assessment, demand forecasting with baseline comparison and feature importance, and OD workflow
 scripts/
   forecast_demand.py             Chronological backtest and future-hour predictions
   generate_od_map.py             Spatial aggregation, zone profiles, and map export

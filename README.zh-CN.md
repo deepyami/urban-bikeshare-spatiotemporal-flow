@@ -4,20 +4,20 @@
 
 ## 研究问题
 
-- 在 UCI 数据中，利用近期租借量、天气和日历特征，能多准确地预测下一小时的全系统租借量？哪些输入对预测精度最重要？
-- 在 Capital Bikeshare 的早晚高峰到来前，哪些区域需要补车，哪些区域需要预留空桩？
+1. 工作日和非工作日分别在几点出现租借高峰？
+2. 日租借量如何随天气等级变化，哪些日期值得进一步检查？
+3. 在 Capital Bikeshare 的早晚高峰到来前，哪些区域需要补车，哪些区域需要预留空桩？
+4. **利用时间和天气特征，能多准确地预测下一小时的租借量？哪些特征对预测误差的影响最大？**
 
 ## 数据分析速览
 
-四折时序交叉验证覆盖 2012 年两项需求滞后值均齐全的 8,684 个小时。其余 50 个有观测的小时缺少至少一项滞后值。两项误差的单位均为次租借/小时。
+**随机森林预测下一小时租借量的平均绝对误差为 33.99 次/小时**，历史同期均值基线为 96.61 次/小时。三个模型均用 `TimeSeriesSplit` 逐季扩展训练窗口，在 2012 年相同的 8,684 个小时上完成四折验证。其余 50 个有观测的小时缺少前 1 小时或前 24 小时的租借量。[已运行的 Notebook 建模章节](notebooks/01_spatiotemporal_mining.ipynb#Next-hour-demand-forecasting) · [在线仪表盘](https://deepyami.github.io/urban-bikeshare-spatiotemporal-flow/#forecast) · [逐折误差](docs/next_hour_forecast.json)
 
-| 下一小时需求预测模型 | RMSE | MAE |
+| 下一小时需求预测模型 | MAE（次/小时） | RMSE（次/小时） |
 | --- | ---: | ---: |
-| 基线（同星期几、同小时的历史均值） | 140.84 | 96.61 |
-| Ridge 回归 | 76.38 | 51.41 |
-| **随机森林** | **58.30** | **33.99** |
-
-随机森林的 RMSE 比历史同期均值低 **58.6%**。[在线预测仪表盘](https://deepyami.github.io/urban-bikeshare-spatiotemporal-flow/#forecast) · [逐折误差](docs/next_hour_forecast.json)
+| 基线（同星期几、同小时的历史均值） | 96.61 | 140.84 |
+| Ridge 回归 | 51.41 | 76.38 |
+| **随机森林** | **33.99** | **58.30** |
 
 | 分析项目 | 观测结果 |
 | --- | --- |
@@ -131,7 +131,7 @@ docs/
   kepler_od_map.html             聚合后的交互式 OD 地图
   research_project_design_en.*   全英文项目设计报告（HTML/PDF）
 notebooks/
-  01_spatiotemporal_mining.ipynb EDA、聚类评估与 OD 流程
+  01_spatiotemporal_mining.ipynb 探索性分析、聚类评估、需求预测（含基线比较与特征重要性）及 OD 分析
 scripts/
   forecast_demand.py             时序回测与新时段需求预测
   generate_od_map.py             空间聚合、区域画像与地图导出
