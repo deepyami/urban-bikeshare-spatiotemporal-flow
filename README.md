@@ -2,20 +2,26 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
-How accurately can we forecast system-wide hourly rides? Where do riders need bikes or empty docks at peak times? The UCI hourly series answers the first question. Capital Bikeshare trip endpoints answer the second.
+## Research questions
+
+- How accurately can recent rentals, weather, and calendar features predict next-hour system-wide demand in the UCI data, and which inputs matter most for forecast accuracy?
+- Which Capital Bikeshare zones need bikes before peak hours, and which need empty docks?
 
 ## Data-science snapshot
 
-| Next-hour system demand | RMSE | MAE |
+Four-fold time-series cross-validation covered the 8,684 hours in 2012 with both demand lags available. The other 50 observed hours lacked at least one lag. Both metrics are in rentals per hour.
+
+| Next-hour demand model | RMSE | MAE |
 | --- | ---: | ---: |
-| Historical mean for the same weekday and hour | 140.84 | 96.61 |
+| Baseline (historical mean for the same weekday and hour) | 140.84 | 96.61 |
 | Ridge regression | 76.38 | 51.41 |
 | **Random forest** | **58.30** | **33.99** |
 
-The forest reduced RMSE by **58.6%** against the historical same-slot mean over 8,684 one-hour-ahead predictions in 2012. Shuffling the previous hour’s rentals raised held-out RMSE most (+194.33 rides/hour), followed by hour of day (+56.90) and yesterday’s same-hour rentals (+40.30). [Live forecast dashboard](https://deepyami.github.io/urban-bikeshare-spatiotemporal-flow/#forecast) · [Fold scores](docs/next_hour_forecast.json)
+The random forest reduced RMSE by **58.6%** against the historical mean. [Live forecast dashboard](https://deepyami.github.io/urban-bikeshare-spatiotemporal-flow/#forecast) · [Fold scores](docs/next_hour_forecast.json)
 
-| Spatial and temporal evidence | Observed result |
+| Evidence | Observed result |
 | --- | --- |
+| Top predictors for the random forest | Shuffling the previous hour’s rentals increased validation RMSE by 194.33 rentals/hour, followed by hour of day (+56.90) and rentals 24 hours earlier (+40.30). |
 | **K-Means zone profiles** | **50 zones** lost bikes in the morning peak and gained them in the evening. **25 zones** showed the reverse pattern. [All 150 profiles](docs/zone_profiles.csv) |
 | UCI hourly/daily records | 3,292,679 rides across 2011-01-01 to 2012-12-31 |
 | UCI hourly demand profile | Working days peak around 08:00, 17:00, and 18:00; non-working days around 12:00-14:00 |
@@ -27,13 +33,9 @@ The forest reduced RMSE by **58.6%** against the historical same-slot mean over 
 
 ## Analysis design
 
-### What predicts hourly demand?
+### Predictive modeling
 
-At the end of each completed hour, predict system-wide rentals (`cnt`) for the next hour. The target hour supplies its calendar (hour, weekday, holiday, working day, season). Observed inputs are the last completed hour’s rentals, weather class and temperature, plus rentals exactly 24 hours before the target. Timestamp joins preserve gaps in the UCI series.
-
-`TimeSeriesSplit` splits ordered calendar quarters into four expanding training windows. The first fit uses 2011. Each model is fixed for the next quarter, but each hourly prediction can use newly observed demand. Of 8,734 observed validation hours, 50 lacked an exact lag. All three methods are scored on the same remaining hours. The baseline uses training-window weekday/hour means. Ridge fits one-hot categories and scaled numeric features inside each fold. The forest uses 120 trees and at least four observations per leaf.
-
-The forest had the lowest RMSE in every quarter. Recent demand indicates how busy the system already is, while hour of day and yesterday’s count capture recurring demand patterns. The chart shows the average held-out RMSE increase across five shuffles per feature in each quarter. Correlated predictors can share importance.
+To predict next-hour rentals (`cnt`), both models use rental counts from exactly 1 and 24 hours earlier, the last completed hour’s weather and temperature, and calendar features such as hour and weekday. Starting with 2011 as training history, `TimeSeriesSplit` expands the training window each quarter and evaluates the historical mean, Ridge regression (with one-hot calendar and weather categories), and a random forest on the same hours of the following quarter. The chart ranks the forest’s predictors by the mean increase in validation RMSE when each feature is shuffled five times per quarter.
 
 ![Random forest feature importance for next-hour demand](docs/next_hour_importance.png)
 
@@ -119,9 +121,12 @@ bike+sharing+dataset/            Local UCI input (ignored by Git)
 2012-capitalbikeshare-tripdata/  Local trip inputs (ignored by Git)
 code1.py                         Station matching and coverage audit
 code2.py                         ArcGIS fallback geocoder
+code3_modeling.py                 Historical baseline → Ridge/forest comparison → permutation importance
 docs/
   index.html                     GitHub Pages dashboard
   uci_metrics.json               Derived UCI metrics
+  next_hour_forecast.json        Next-hour model scores and feature ranking
+  next_hour_importance.png       Held-out permutation importance for the random forest
   demand_forecast.json           Pooled and per-quarter errors, feature importance
   zone_profiles.csv              Weekday peak counts and profiles for all zones
   kepler_od_map.html             Aggregated interactive OD map
