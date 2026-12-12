@@ -59,6 +59,14 @@
     .kpi strong { display: block; overflow: hidden; color: var(--orange); font-size: 20px; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
     .kpi span { color: var(--muted); font-size: 11px; }
     .chart { width: 100%; height: 220px; }
+    .forecast-table { width: 100%; border-collapse: collapse; margin: 10px 0; font-variant-numeric: tabular-nums; }
+    .forecast-table th, .forecast-table td { padding: 6px 3px; border-bottom: 1px solid var(--line); text-align: right; }
+    .forecast-table th:first-child { text-align: left; }
+    .forecast-table thead { color: var(--muted); font-size: 12px; }
+    .forecast-table tbody th { font-weight: 500; }
+    .importance { margin: 18px 0 0; }
+    .importance img { width: 100%; height: auto; display: block; }
+    .importance a { color: var(--cyan); }
     #daily-chart { height: 230px; }
     .legend { display: flex; flex-wrap: wrap; gap: 12px; color: var(--muted); font-size: 11px; }
     .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; }
@@ -89,6 +97,19 @@
         </div>
         <span class="badge">UCI + CAPITAL BIKESHARE</span>
       </header>
+      <section class="card" id="forecast" aria-labelledby="forecast-title">
+        <div class="section-heading"><h2 id="forecast-title">下一小时全系统租借量预测</h2><span>次骑行 / 小时</span></div>
+        <p class="meta" id="forecast-status" role="status">正在读取回测结果…</p>
+        <table class="forecast-table" aria-label="下一小时需求预测的验证误差，越低越好">
+          <thead><tr><th scope="col">模型</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead>
+          <tbody id="forecast-scores"></tbody>
+        </table>
+        <figure class="importance">
+          <figcaption><strong>随机森林依赖哪些特征？</strong></figcaption>
+          <a href="./next_hour_importance.png"><img src="./next_hour_importance.png" alt="随机森林各特征置换后 RMSE 的平均变化，单位为次骑行每小时"></a>
+          <p class="meta" id="importance-summary"></p>
+        </figure>
+      </section>
       <section class="card">
         <div class="section-heading"><h2>数据概览</h2><span id="date-range">读取数据中</span></div>
         <div class="kpis">
@@ -123,6 +144,36 @@
       tooltip: { trigger: 'axis', backgroundColor: '#0b1320', borderColor: '#314258', textStyle: { color: '#e6edf7' } }
     };
     const fmt = value => new Intl.NumberFormat('en-US').format(value);
+
+    async function renderForecast() {
+      const status = document.getElementById('forecast-status');
+      try {
+        const response = await fetch('./next_hour_forecast.json');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const report = await response.json();
+        const models = {historical_mean: '历史同期均值', ridge: 'Ridge 回归', random_forest: '随机森林'};
+        const body = document.getElementById('forecast-scores');
+        for (const [key, label] of Object.entries(models)) {
+          const row = body.insertRow();
+          const heading = document.createElement('th');
+          heading.scope = 'row';
+          heading.textContent = label;
+          row.append(heading);
+          for (const metric of ['rmse', 'mae']) row.insertCell().textContent = report.pooled_scores[key][metric].toFixed(2);
+        }
+        status.textContent = report.folds.length + ' 折逐季扩展训练窗口，共验证 ' + fmt(report.held_out_hours) + ' 个小时。每次预测使用此前已完成小时的观测。';
+        const labels = {hr: '小时', weekday: '星期几', workingday: '工作日', holiday: '节假日', season: '季节',
+          weathersit_lag_1h: '上一小时天气', temp_lag_1h: '上一小时气温', cnt_lag_1h: '上一小时租借量', cnt_lag_24h: '昨日同小时租借量'};
+        const ranked = Object.entries(report.forest_permutation_mean_rmse_increase).sort((a, b) => b[1] - a[1]);
+        document.getElementById('importance-summary').textContent = '依次打乱单个特征后，验证 RMSE 增幅最大的是' +
+          ranked.slice(0, 3).map(([key, value]) => labels[key] + '（+' + value.toFixed(2) + '）').join('、') + '。';
+      } catch (error) {
+        status.textContent = '预测评估加载失败，请刷新后重试。';
+        status.classList.add('error');
+        console.error(error);
+      }
+    }
+    renderForecast();
 
     function renderHourly(data) {
       const byHour = rows => Object.fromEntries(rows.map(row => [row.hr, row.cnt]));

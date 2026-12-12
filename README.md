@@ -6,13 +6,13 @@ How accurately can we forecast system-wide hourly rides? Where do riders need bi
 
 ## Data-science snapshot
 
-| Hourly demand forecast | RMSE | MAE |
+| Next-hour system demand | RMSE | MAE |
 | --- | ---: | ---: |
-| Historical mean for the same weekday and hour | 140.63 | 96.32 |
-| Ridge regression | 149.08 | 101.71 |
-| **Random forest** | **118.68** | **83.66** |
+| Historical mean for the same weekday and hour | 140.84 | 96.61 |
+| Ridge regression | 76.38 | 51.41 |
+| **Random forest** | **58.30** | **33.99** |
 
-Errors are in rides per hour, pooled over 8,734 held-out hours in four successive quarters of 2012. The forest reduced RMSE by **15.6%** against the historical mean. Shuffling **hour** increased validation RMSE most (+120.93), followed by working-day status (+31.03) and temperature (+20.90). [Fold scores and feature ranking](docs/demand_forecast.json)
+The forest reduced RMSE by **58.6%** against the historical same-slot mean over 8,684 one-hour-ahead predictions in 2012. Shuffling the previous hour’s rentals raised held-out RMSE most (+194.33 rides/hour), followed by hour of day (+56.90) and yesterday’s same-hour rentals (+40.30). [Live forecast dashboard](https://deepyami.github.io/urban-bikeshare-spatiotemporal-flow/#forecast) · [Fold scores](docs/next_hour_forecast.json)
 
 | Spatial and temporal evidence | Observed result |
 | --- | --- |
@@ -29,11 +29,13 @@ Errors are in rides per hour, pooled over 8,734 held-out hours in four successiv
 
 ### What predicts hourly demand?
 
-The target is UCI’s total hourly rentals (`cnt`). Each model uses hour, weekday, working-day status, season, weather category, and normalized temperature. The historical benchmark estimates the mean for the same weekday and hour from the training window. Ridge uses one-hot calendar and weather categories, scaled temperature, and nonnegative predictions. The forest fits 120 trees with a minimum of four observations per leaf. Both use a fixed specification across folds.
+At the end of each completed hour, predict system-wide rentals (`cnt`) for the next hour. The target hour supplies its calendar (hour, weekday, holiday, working day, season). Observed inputs are the last completed hour’s rentals, weather class and temperature, plus rentals exactly 24 hours before the target. Timestamp joins preserve gaps in the UCI series.
 
-The first fold trains on 2011 and predicts 2012 Q1. Each following fold adds the completed quarter to training and scores the next quarter’s observed hours. Preprocessing and baseline means are fitted anew at each cutoff. The feature list excludes `casual` and `registered`, which sum to the target. Weather and temperature are observed in this backtest. An advance forecast needs weather forecasts in the same UCI encoding, so its error also depends on their accuracy.
+`TimeSeriesSplit` splits ordered calendar quarters into four expanding training windows. The first fit uses 2011. Each model is fixed for the next quarter, but each hourly prediction can use newly observed demand. Of 8,734 observed validation hours, 50 lacked an exact lag. All three methods are scored on the same remaining hours. The baseline uses training-window weekday/hour means. Ridge fits one-hot categories and scaled numeric features inside each fold. The forest uses 120 trees and at least four observations per leaf.
 
-The historical mean won Q1 (RMSE 92.51 versus 110.92 for the forest). The forest won the remaining three quarters. Hour’s importance measures the forest’s reliance on time of day, including how commute peaks shift on working days. Importance is the mean increase in RMSE after shuffling one feature within a validation quarter, averaged over five shuffles and four quarters. Related calendar features can share predictive information.
+The forest had the lowest RMSE in every quarter. Recent demand indicates how busy the system already is, while hour of day and yesterday’s count capture recurring demand patterns. The chart shows the average held-out RMSE increase across five shuffles per feature in each quarter. Correlated predictors can share importance.
+
+![Random forest feature importance for next-hour demand](docs/next_hour_importance.png)
 
 ### Temporal demand and weather
 
@@ -94,12 +96,12 @@ python -m pip install -r requirements.txt
 4. Generate the forecast evaluation, temporal metrics, map, and zone profiles.
 
    ```powershell
-   python scripts\forecast_demand.py
+   python code3_modeling.py
    python scripts\generate_uci_metrics.py
    python scripts\generate_od_map.py --stations data\station_coordinates.csv
    ```
 
-The forecasting command only needs `hour.csv`. To score new hours, supply `--future data/future_hours.csv --predictions data/predictions.csv` to the same script. Each row must follow the training history and supply `dteday,hr,weekday,workingday,season,weathersit,temp` in UCI units. The script fits the forest to the full training history and writes an expected ride count per timestamp.
+Run `python code3_modeling.py --next-calendar 1 1` on the original UCI file to also predict 00:00 on 1 January 2013 (season 1, public holiday). The script writes the comparison and importance chart to `docs/`. To preview them locally, run `python -m http.server 8000 --directory docs` and open [the dashboard](http://localhost:8000/#forecast). The earlier calendar-and-weather comparison is available in [its evaluation report](docs/demand_forecast.json).
 
 ## Interpretation and limitations
 
