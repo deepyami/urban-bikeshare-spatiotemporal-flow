@@ -35,19 +35,81 @@
 
 ### Predictive modeling
 
-To predict next-hour rentals (`cnt`), both models use rental counts from exactly 1 and 24 hours earlier, the last completed hour’s weather and temperature, and calendar features such as hour and weekday. Starting with 2011 as training history, `TimeSeriesSplit` expands the training window each quarter and evaluates the historical mean, Ridge regression (with one-hot calendar and weather categories), and a random forest on the same hours of the following quarter. The chart ranks the forest’s predictors by the mean increase in validation RMSE when each feature is shuffled five times per quarter.
+**Target and forecast time.** UCI’s `hour.csv` contains 17,379 observed hours in 2011–2012. At the end of each completed hour, predict total system rentals (`cnt`) for the next hour. Casual and registered rentals in the target hour sum to the outcome, so both are excluded from the inputs.
+
+| When available | Model inputs |
+| --- | --- |
+| Calendar known for the target hour | Hour of day (`hr`), weekday (`weekday`, Sunday = 0), working day (`workingday`, Monday–Friday excluding holidays), holiday (`holiday`), season (`season`) |
+| End of the previous hour | Observed rentals (`cnt_lag_1h`), normalized temperature (`temp_lag_1h`), weather class (`weathersit_lag_1h`) |
+| Exactly 24 hours before the target | Observed rentals at the same hour yesterday (`cnt_lag_24h`) |
+
+Unique timestamps combine date and hour. Matching on the exact timestamp preserves gaps in the hourly series. Hours missing a required lag are excluded from model fitting and from the common evaluation sample for all three methods.
+
+**Three forecasting methods**
+
+- **Historical mean** uses all known training counts for the same weekday and hour. An unseen combination falls back to that hour’s training mean, then to the overall training mean.
+- **Ridge regression** fits one-hot encodings for calendar and weather categories and standardizes temperature and both demand lags inside each training fold. It uses `alpha=1`, the `lsqr` solver, and clips negative predictions to zero.
+- **Random forest regression** takes the nine numerically coded features directly, using 120 trees, a minimum of four observations per leaf, and random seed 42. The settings are fixed across folds.
+
+**Quarterly backtest.** `TimeSeriesSplit(n_splits=4, test_size=1)` splits calendar quarters, starting with 2011 as training history. Models and preprocessing are refitted at each quarter boundary. Within a quarter, each forecast uses the latest completed hourly observation. The training counts below cover rows with complete features. Each model column gives **MAE / RMSE** in rentals per hour. The snapshot pools predictions across all validation hours.
+
+| Validation quarter | Train through | Training hours | Scored / observed hours | Historical mean | Ridge | Random forest |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 2012Q1 | 2011-12-31 | 8,474 | 2,161 / 2,176 | 56.83 / 92.82 | 40.24 / 60.75 | 28.28 / 50.70 |
+| 2012Q2 | 2012-03-31 | 10,635 | 2,178 / 2,182 | 122.77 / 164.98 | 54.85 / 79.71 | 44.33 / 72.17 |
+| 2012Q3 | 2012-06-30 | 12,813 | 2,208 / 2,208 | 126.62 / 169.78 | 60.52 / 87.03 | 36.08 / 60.84 |
+| 2012Q4 | 2012-09-30 | 15,021 | 2,137 / 2,168 | 79.16 / 119.86 | 49.78 / 75.33 | 27.07 / 45.57 |
+
+The forest had the lowest MAE and RMSE in every quarter, reducing pooled RMSE by 58.6% against the baseline. Its largest average miss was in Q2 (MAE 44.33) and its smallest in Q4 (27.07). MAE measures the average absolute miss per hour. RMSE gives greater weight to large misses.
+
+**Feature importance.** Within each held-out quarter, one feature at a time is shuffled five times. The table gives the increase in RMSE averaged over repeats and quarters. It measures the fitted forest’s reliance on each input. Correlated inputs can share predictive information.
+
+| Feature | Mean increase in validation RMSE (rentals/hour) |
+| --- | ---: |
+| Rentals 1 hour earlier (`cnt_lag_1h`) | 194.3296 |
+| Target hour of day (`hr`) | 56.9006 |
+| Rentals 24 hours earlier (`cnt_lag_24h`) | 40.3040 |
+| Working-day flag (`workingday`) | 10.3965 |
+| Day of week (`weekday`) | 3.8078 |
+| Last completed hour’s temperature (`temp_lag_1h`) | 0.6703 |
+| Last completed hour’s weather class (`weathersit_lag_1h`) | 0.6139 |
+| Season (`season`) | 0.0035 |
+| Holiday flag (`holiday`) | 0.0018 |
+
+The most recent count provides the strongest short-term signal. Hour of day and yesterday’s same-hour count capture recurring patterns. Working-day status and temperature add less once that demand history is available. The figure and the dashboard use the same backtest. [Forecast script](code3_modeling.py) · [Full evaluation](docs/next_hour_forecast.json)
 
 ![Random forest feature importance for next-hour demand](docs/next_hour_importance.png)
 
 ### Temporal demand and weather
 
-`bike+sharing+dataset/hour.csv` and `day.csv` provide hourly and daily UCI observations. The metrics exporter computes working/non-working hourly means, mean daily rides by weather category, overall rider totals, and daily values used by the dashboard's anomaly screen. A rolling-median/MAD screen marks unusual values for inspection; it does not label confirmed external events.
+The hourly data and the 731 daily observations span the same period, with 2,672,662 registered and 620,017 casual rentals. Grouping by working-day flag and hour, the three busiest working-day hours were 17:00 (525.3 rentals/hour), 18:00 (492.2) and 08:00 (477.0). On non-working days, including weekends and holidays, the peaks clustered around midday at 13:00 (372.7), 12:00 (366.3) and 14:00 (364.6).
+
+| Daily weather class (higher = more adverse) | Mean casual rentals/day | Mean registered rentals/day | Mean total rentals/day |
+| --- | ---: | ---: | ---: |
+| 1 | 964.0 | 3,912.8 | 4,876.8 |
+| 2 | 687.4 | 3,348.5 | 4,035.9 |
+| 3 | 185.5 | 1,617.8 | 1,803.3 |
+
+The daily anomaly screen uses the median of the preceding seven complete days and their median absolute deviation (MAD). It flags a day when its absolute departure from that median exceeds `max(3 × 1.4826 × MAD, 0.35 × median, 100)`. It flagged 45 days. The largest departure was on 2012-10-29, with 22 rentals against a prior median of 7,444. Attributing the drop to a specific event would require independent evidence. [Dashboard time-series metrics](docs/uci_metrics.json)
 
 ### Spatial station and OD analysis
 
 The four quarterly 2012 trip files identify stations by ID and name. `code1.py` matches historical stations to the supplied GBFS station feed by ID, then by unique exact name. `code2.py` provides a confidence-filtered ArcGIS fallback for the remaining names. The local audit records each match method and confidence.
 
 `scripts/generate_od_map.py` projects station locations to EPSG:32618, applies K-Means clustering (150 clusters by default), retains the 110 busiest zones, and aggregates trips by origin zone, destination zone, and hour. Flows with fewer than two trips are omitted. The resulting compact dataset powers a Kepler.gl map with zone polygons, 3D arcs, and a 24-hour timeline.
+
+The notebook inspects the four trip file headers and checks the lookup for `station_id`, `longitude` and `latitude`. It projects coordinates from EPSG:4326 to UTM zone 18N in meters. The table reproduces its K-Means comparison on 191 matched stations, with ten initializations and random seed 42 for each candidate. Inertia sums squared distances to cluster centers. The silhouette score measures how well a station fits its cluster relative to its nearest neighboring cluster.
+
+| Clusters | Inertia (million m²) | Mean silhouette |
+| ---: | ---: | ---: |
+| 25 | 89.869 | 0.426 |
+| 50 | 32.636 | 0.368 |
+| 75 | 14.632 | 0.325 |
+| 100 | 6.254 | 0.312 |
+| 110 | 4.690 | 0.294 |
+| 150 | 1.154 | 0.160 |
+
+Of the six candidates, 25 clusters had the highest silhouette (0.426). The map uses 150 clusters for finer local flow detail, with a silhouette of 0.160. The exporter reads trips in chunks and counts cross-zone flows by departure hour, applying the zone and volume filters above.
 
 ### Where would rebalancing help?
 
@@ -103,7 +165,9 @@ python -m pip install -r requirements.txt
    python scripts\generate_od_map.py --stations data\station_coordinates.csv
    ```
 
-Run `python code3_modeling.py --next-calendar 1 1` on the original UCI file to also predict 00:00 on 1 January 2013 (season 1, public holiday). The script writes the comparison and importance chart to `docs/`. To preview them locally, run `python -m http.server 8000 --directory docs` and open [the dashboard](http://localhost:8000/#forecast). The earlier calendar-and-weather comparison is available in [its evaluation report](docs/demand_forecast.json).
+The forecasting section runs independently from the repository root or `notebooks/` with only `hour.csv`. Its outputs show example lagged rows, fold boundaries, error metrics, and the importance chart. Running `python code3_modeling.py --next-calendar 1 1` also refits the forest on all eligible historical hours. With UCI season 1 and holiday flag 1, the point forecast for the first hour after the series (2013-01-01 00:00) is **41.20 rentals**. The observed outcome falls outside the dataset’s coverage.
+
+The script writes the comparison and importance chart to `docs/`. To preview them locally, run `python -m http.server 8000 --directory docs` and open [the dashboard](http://localhost:8000/#forecast). The earlier calendar-and-weather comparison is available in [its evaluation report](docs/demand_forecast.json).
 
 ## Interpretation and limitations
 
