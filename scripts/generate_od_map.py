@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Aggregate 2012 Capital Bikeshare trips into a compact Kepler.gl OD map."""
+"""Export the Capital Bikeshare OD map and weekday peak profiles for every zone."""
 
 import argparse
 import csv
@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TRIP_COLUMNS = ("Start date", "Start station number", "End station number")
+TRIP_COLUMNS = ("Start date", "End date", "Start station number", "End station number")
 STATION_COLUMNS = ("station_id", "longitude", "latitude")
 
 
@@ -58,10 +58,49 @@ def count_station_trips(files, chunksize):
     return counts
 
 
-def aggregate_od(files, station_to_zone, top_zones, chunksize, min_trips):
+def count_peaks(counts, zones, times, direction):
+    weekday = times.dt.dayofweek < 5
+    hours = times.dt.hour
+    for period, first_hour in (("am", 7), ("pm", 16)):
+        peak = weekday & hours.between(first_hour, first_hour + 2)
+        for zone, count in zones[peak].value_counts().items():
+            counts[int(zone), period, direction] += int(count)
+
+
+def build_profiles(station_points, centers, peaks):
+    import pandas as pd
+
+    rows = []
+    for zone, stations in station_points.groupby("cluster_id", sort=True):
+        row = {"cluster_id": int(zone), "station_ids": "|".join(sorted(stations.station_id))}
+        labels = []
+        for period in ("am", "pm"):
+            arrivals = peaks[zone, period, "arrivals"]
+            departures = peaks[zone, period, "departures"]
+            total = arrivals + departures
+            net = arrivals - departures
+            if total < 30:
+                direction = "low sample"
+            elif 5 * net >= total:
+                direction = "inflow"
+            elif 5 * net <= -total:
+                direction = "outflow"
+            else:
+                direction = "balanced"
+            row[f"{period}_arrivals"] = arrivals
+            row[f"{period}_departures"] = departures
+            row[f"{period}_net_share"] = round(net / total, 4) if total else None
+            labels.append(f"{period.upper()} {direction}")
+        row["profile"] = " / ".join(labels)
+        rows.append(row)
+    return pd.DataFrame(rows).merge(centers, on="cluster_id", validate="one_to_one")
+
+
+def aggregate_trips(files, station_to_zone, top_zones, chunksize, min_trips):
     import pandas as pd
 
     totals = Counter()
+    peaks = Counter()
     for path in files:
         for chunk in pd.read_csv(
             path,
@@ -71,7 +110,11 @@ def aggregate_od(files, station_to_zone, top_zones, chunksize, min_trips):
         ):
             origin = station_key(chunk["Start station number"]).map(station_to_zone)
             destination = station_key(chunk["End station number"]).map(station_to_zone)
-            hours = pd.to_datetime(chunk["Start date"], errors="coerce").dt.hour
+            starts = pd.to_datetime(chunk["Start date"], errors="coerce")
+            ends = pd.to_datetime(chunk["End date"], errors="coerce")
+            count_peaks(peaks, origin, starts, "departures")
+            count_peaks(peaks, destination, ends, "arrivals")
+            hours = starts.dt.hour
             valid = (
                 origin.notna()
                 & destination.notna()
@@ -102,7 +145,7 @@ def aggregate_od(files, station_to_zone, top_zones, chunksize, min_trips):
         }
         for (origin, destination, hour), count in totals.items()
         if count >= min_trips
-    ]
+    ], peaks
 
 
 def build_kepler_map(zone_geojson, flows, output_path):
@@ -236,7 +279,7 @@ def build_kepler_map(zone_geojson, flows, output_path):
     return flow_frame
 
 
-def generate(trips_dir, station_path, output_path, clusters, top_n, min_trips, chunksize):
+def generate(trips_dir, station_path, output_path, clusters, top_n, min_trips, chunksize, profiles_path=None):
     files = check_inputs(trips_dir, station_path)
 
     try:
@@ -317,10 +360,14 @@ def generate(trips_dir, station_path, output_path, clusters, top_n, min_trips, c
             "center_lat": centers_projected.y,
         }
     )
-    zones = zones.merge(center_frame, on="cluster_id", how="left")
-
-    flows = aggregate_od(files, station_to_zone, top_zones, chunksize, min_trips)
+    flows, peaks = aggregate_trips(files, station_to_zone, top_zones, chunksize, min_trips)
+    profiles = build_profiles(station_points, center_frame, peaks)
+    zones = zones.merge(profiles, on="cluster_id", validate="one_to_one")
     flow_frame = build_kepler_map(zones, flows, output_path)
+    if profiles_path is None:
+        profiles_path = output_path.with_name("zone_profiles.csv")
+    profiles_path.parent.mkdir(parents=True, exist_ok=True)
+    profiles.to_csv(profiles_path, index=False)
     coverage = matched_endpoints / total_endpoints if total_endpoints else 0
     return len(stations), len(top_zones), len(flow_frame), output_path.stat().st_size, coverage, len(missing_ids)
 
@@ -330,6 +377,7 @@ def main():
     parser.add_argument("--trips-dir", type=Path, default=ROOT / "2012-capitalbikeshare-tripdata")
     parser.add_argument("--stations", type=Path, default=ROOT / "data" / "station_coordinates.csv")
     parser.add_argument("--output", type=Path, default=ROOT / "docs" / "kepler_od_map.html")
+    parser.add_argument("--profiles", type=Path, help="Defaults to zone_profiles.csv beside the map")
     parser.add_argument("--clusters", type=int, default=150)
     parser.add_argument("--top-zones", type=int, default=110)
     parser.add_argument("--min-trips", type=int, default=2)
@@ -346,6 +394,7 @@ def main():
             args.top_zones,
             args.min_trips,
             args.chunksize,
+            args.profiles,
         )
     except (ValueError, RuntimeError) as error:
         print(f"OD map generation failed: {error}", file=sys.stderr)

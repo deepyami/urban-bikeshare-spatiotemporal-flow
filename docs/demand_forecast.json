@@ -1,0 +1,130 @@
+{
+  "target": "cnt",
+  "unit": "rides per hour",
+  "features": [
+    "hr",
+    "weekday",
+    "workingday",
+    "season",
+    "weathersit",
+    "temp"
+  ],
+  "sklearn_version": "1.7.2",
+  "held_out_hours": 8734,
+  "pooled_scores": {
+    "historical_mean": {
+      "rmse": 140.6348,
+      "mae": 96.3186
+    },
+    "ridge": {
+      "rmse": 149.0778,
+      "mae": 101.7096
+    },
+    "random_forest": {
+      "rmse": 118.6773,
+      "mae": 83.6582
+    }
+  },
+  "forest_permutation_mean_rmse_increase": {
+    "hr": 120.9316,
+    "workingday": 31.0295,
+    "temp": 20.8957,
+    "weathersit": 5.1358,
+    "weekday": 4.5698,
+    "season": 1.1524
+  },
+  "folds": [
+    {
+      "validation_quarter": "2012Q1",
+      "train_start": "2011-01-01T00:00:00",
+      "train_end": "2011-12-31T23:00:00",
+      "test_start": "2012-01-01T00:00:00",
+      "test_end": "2012-03-31T23:00:00",
+      "train_hours": 8645,
+      "test_hours": 2176,
+      "scores": {
+        "historical_mean": {
+          "rmse": 92.506,
+          "mae": 56.4739
+        },
+        "ridge": {
+          "rmse": 119.29,
+          "mae": 80.5561
+        },
+        "random_forest": {
+          "rmse": 110.918,
+          "mae": 75.9055
+        }
+      }
+    },
+    {
+      "validation_quarter": "2012Q2",
+      "train_start": "2011-01-01T00:00:00",
+      "train_end": "2012-03-31T23:00:00",
+      "test_start": "2012-04-01T00:00:00",
+      "test_end": "2012-06-30T23:00:00",
+      "train_hours": 10821,
+      "test_hours": 2182,
+      "scores": {
+        "historical_mean": {
+          "rmse": 164.8245,
+          "mae": 122.549
+        },
+        "ridge": {
+          "rmse": 157.7453,
+          "mae": 110.4329
+        },
+        "random_forest": {
+          "rmse": 115.9795,
+          "mae": 85.1801
+        }
+      }
+    },
+    {
+      "validation_quarter": "2012Q3",
+      "train_start": "2011-01-01T00:00:00",
+      "train_end": "2012-06-30T23:00:00",
+      "test_start": "2012-07-01T00:00:00",
+      "test_end": "2012-09-30T23:00:00",
+      "train_hours": 13003,
+      "test_hours": 2208,
+      "scores": {
+        "historical_mean": {
+          "rmse": 169.7832,
+          "mae": 126.6209
+        },
+        "ridge": {
+          "rmse": 174.356,
+          "mae": 121.9644
+        },
+        "random_forest": {
+          "rmse": 132.7576,
+          "mae": 95.3538
+        }
+      }
+    },
+    {
+      "validation_quarter": "2012Q4",
+      "train_start": "2011-01-01T00:00:00",
+      "train_end": "2012-09-30T23:00:00",
+      "test_start": "2012-10-01T00:00:00",
+      "test_end": "2012-12-31T23:00:00",
+      "train_hours": 15211,
+      "test_hours": 2168,
+      "scores": {
+        "historical_mean": {
+          "rmse": 119.9519,
+          "mae": 79.0492
+        },
+        "ridge": {
+          "rmse": 138.7246,
+          "mae": 93.533
+        },
+        "random_forest": {
+          "rmse": 113.5953,
+          "mae": 77.9962
+        }
+      }
+    }
+  ]
+}
