@@ -274,6 +274,10 @@ def build_kepler_map(zone_geojson, flows, output_path, daily):
     setup_start = html.index("<script", html.index("/** END COMPONENTS **/"))
     bootstrap = html[:setup_start].replace("window.innerHeight", "document.getElementById('app').clientHeight")
     bootstrap = bootstrap.replace("height: '100vh'", "height: '100%'")
+    store_call = "redux.legacy_createStore(reducers,"
+    if bootstrap.count(store_call) != 1:
+        raise ValueError("Could not locate the Kepler store in the exported map")
+    bootstrap = bootstrap.replace(store_call, "redux.legacy_createStore(withCurrentFlowPicks(reducers),")
     html = bootstrap + template.replace("__OD_METADATA__", json.dumps({
         "directory": data_dir.name, "dates": sorted(daily), "config": config,
         "zones": json.loads(zone_geojson.to_json(drop_id=True)),

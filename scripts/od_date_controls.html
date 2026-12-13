@@ -53,6 +53,26 @@
   dateField.value = dateField.min;
   let cacheKey, cachedData, selection = 0, hours, timer, drawMap;
 
+  function withCurrentFlowPicks(reducer) {
+    return (state, action) => {
+      const next = reducer(state, action);
+      const map = next.keplerGl.map;
+      if (!map) return next;
+      const vis = map.visState;
+      // Deck picks refer to objects in the rendered layer's data array. A delayed
+      // hover can arrive after a switch even if its row index is still in range.
+      function isStale(pick) {
+        if (!pick?.picked || pick.layer?.props?.id !== 'od-arcs') return false;
+        const i = vis.layers.findIndex(layer => layer.id === 'od-arcs');
+        return !pick.object || vis.layerData[i]?.data?.[pick.index] !== pick.object;
+      }
+      const hoverInfo = isStale(vis.hoverInfo) ? null : vis.hoverInfo;
+      const clicked = isStale(vis.clicked) ? null : vis.clicked;
+      if (hoverInfo === vis.hoverInfo && clicked === vis.clicked) return next;
+      return {...next, keplerGl: {...next.keplerGl, map: {...map, visState: {...vis, hoverInfo, clicked}}}};
+    };
+  }
+
   function stopPlaying() {
     clearInterval(timer);
     timer = null;
