@@ -1,5 +1,7 @@
 # Urban Bikeshare Spatiotemporal Flow —— Urban Mobility Analytics: Spatiotemporal Clustering & Demand Forecasting for Bike-Sharing Systems
 
+End-to-end supervised learning with time-series validation, plus unsupervised zone profiling for operational insight.
+
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 ## Research questions
