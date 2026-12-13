@@ -3,9 +3,11 @@
 
 import argparse
 import csv
+import json
 import re
 import sys
-from collections import Counter
+import tempfile
+from collections import Counter, defaultdict
 from pathlib import Path
 
 
@@ -101,6 +103,7 @@ def aggregate_trips(files, station_to_zone, top_zones, chunksize, min_trips):
 
     totals = Counter()
     peaks = Counter()
+    daily = defaultdict(Counter)
     for path in files:
         for chunk in pd.read_csv(
             path,
@@ -115,6 +118,8 @@ def aggregate_trips(files, station_to_zone, top_zones, chunksize, min_trips):
             count_peaks(peaks, origin, starts, "departures")
             count_peaks(peaks, destination, ends, "arrivals")
             hours = starts.dt.hour
+            for day in starts.dt.normalize().dropna().unique():
+                daily.setdefault(pd.Timestamp(day).date().isoformat(), Counter())
             valid = (
                 origin.notna()
                 & destination.notna()
@@ -129,12 +134,17 @@ def aggregate_trips(files, station_to_zone, top_zones, chunksize, min_trips):
                         "origin_cluster": origin[valid].astype(int),
                         "dest_cluster": destination[valid].astype(int),
                         "hour": hours[valid].astype(int),
+                        "day": starts[valid].dt.normalize(),
                     }
                 )
-                .groupby(["origin_cluster", "dest_cluster", "hour"])
+                .groupby(["day", "hour", "origin_cluster", "dest_cluster"])
                 .size()
             )
-            totals.update({tuple(map(int, key)): int(value) for key, value in grouped.items()})
+            for day, group in grouped.groupby(level="day"):
+                counts = daily[day.date().isoformat()]
+                for (_, hour, origin_id, dest_id), count in group.items():
+                    counts[hour, origin_id, dest_id] += int(count)
+                    totals[origin_id, dest_id, hour] += int(count)
 
     return [
         {
@@ -145,34 +155,27 @@ def aggregate_trips(files, station_to_zone, top_zones, chunksize, min_trips):
         }
         for (origin, destination, hour), count in totals.items()
         if count >= min_trips
-    ], peaks
+    ], peaks, daily
 
 
-def build_kepler_map(zone_geojson, flows, output_path):
-    import pandas as pd
+def write_daily_data(daily, directory):
+    """Load one month per request. Each day has 24 arrays of origin, destination, count triples."""
+    directory.mkdir(parents=True, exist_ok=True)
+    months = defaultdict(dict)
+    for day, counts in sorted(daily.items()):
+        hours = [[] for _ in range(24)]
+        for (hour, origin, destination), count in sorted(counts.items()):
+            hours[hour].extend((origin, destination, count))
+        months[day[:7]][day] = hours
+    for month, days in months.items():
+        (directory / f"{month}.json").write_text(json.dumps(days, separators=(",", ":")), encoding="utf-8")
+
+
+def build_kepler_map(zone_geojson, flows, output_path, daily):
     from keplergl import KeplerGl
 
-    flow_frame = pd.DataFrame(flows)
-    if flow_frame.empty:
-        raise ValueError("No cross-zone OD flows remain after filtering; no map was exported.")
-    centers = zone_geojson.drop(columns="geometry").set_index("cluster_id")
-    flow_frame = flow_frame.join(
-        centers[["center_lng", "center_lat"]].rename(
-            columns={"center_lng": "o_lng", "center_lat": "o_lat"}
-        ),
-        on="origin_cluster",
-    )
-    flow_frame = flow_frame.join(
-        centers[["center_lng", "center_lat"]].rename(
-            columns={"center_lng": "d_lng", "center_lat": "d_lat"}
-        ),
-        on="dest_cluster",
-    )
-    flow_frame["time_slice"] = (
-        pd.Timestamp("2012-01-01") + pd.to_timedelta(flow_frame["hour"], unit="h")
-    ).dt.strftime("%Y-%m-%d %H:%M:%S")
-    for column in ("o_lng", "o_lat", "d_lng", "d_lat"):
-        flow_frame[column] = flow_frame[column].round(5)
+    if not daily:
+        raise ValueError("No valid departure dates were found in the input files.")
 
     config = {
         "version": "v1",
@@ -239,17 +242,7 @@ def build_kepler_map(zone_geojson, flows, output_path):
                         "visualChannels": {},
                     },
                 ],
-                "filters": [
-                    {
-                        "dataId": ["OD Flows"],
-                        "name": ["time_slice"],
-                        "type": "timeRange",
-                        "value": [1325404800000, 1325408400000],
-                        "enlarged": True,
-                        "plotType": "histogram",
-                        "animationWindow": "free",
-                    }
-                ],
+                "filters": [],
                 "layerBlending": "additive",
             },
             "mapState": {
@@ -263,12 +256,28 @@ def build_kepler_map(zone_geojson, flows, output_path):
         },
     }
 
+    # Use Kepler's renderer and store bootstrap. The date controls supply the selected data.
     map_view = KeplerGl(height=800, config=config, theme="dark", app_name="Capital Bikeshare OD Flows")
-    map_view.add_data(data=zone_geojson, name="Parking Zones")
-    map_view.add_data(data=flow_frame, name="OD Flows")
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    map_view.save_to_html(file_name=str(output_path))
-    html = output_path.read_text(encoding="utf-8")
+    with tempfile.TemporaryDirectory() as temporary:
+        base_map = Path(temporary) / "base.html"
+        map_view.save_to_html(file_name=str(base_map))
+        html = base_map.read_text(encoding="utf-8")
+    data_dir = output_path.with_name(output_path.stem + "_data")
+    write_daily_data(daily, data_dir)
+    annual = [[] for _ in range(24)]
+    for row in flows:
+        annual[row["hour"]].extend((row["origin_cluster"], row["dest_cluster"], row["trip_count"]))
+    (data_dir / "annual.json").write_text(json.dumps(annual, separators=(",", ":")), encoding="utf-8")
+    template = (Path(__file__).with_name("od_date_controls.html")).read_text(encoding="utf-8")
+    # Replace the exporter’s one-time dataset dispatch, retaining its application bootstrap.
+    setup_start = html.index("<script", html.index("/** END COMPONENTS **/"))
+    bootstrap = html[:setup_start].replace("window.innerHeight", "document.getElementById('app').clientHeight")
+    bootstrap = bootstrap.replace("height: '100vh'", "height: '100%'")
+    html = bootstrap + template.replace("__OD_METADATA__", json.dumps({
+        "directory": data_dir.name, "dates": sorted(daily), "config": config,
+        "zones": json.loads(zone_geojson.to_json(drop_id=True)),
+    }, separators=(",", ":"))) + "\n</body></html>\n"
     html = re.sub(
         r'^\s*<link href="https://unpkg\.com/kepler\.gl@[^"]+/umd/keplergl\.min\.css" rel="stylesheet">\s*$',
         "",
@@ -276,7 +285,6 @@ def build_kepler_map(zone_geojson, flows, output_path):
         flags=re.MULTILINE,
     )
     output_path.write_text(html, encoding="utf-8", newline="\n")
-    return flow_frame
 
 
 def generate(trips_dir, station_path, output_path, clusters, top_n, min_trips, chunksize, profiles_path=None):
@@ -360,16 +368,16 @@ def generate(trips_dir, station_path, output_path, clusters, top_n, min_trips, c
             "center_lat": centers_projected.y,
         }
     )
-    flows, peaks = aggregate_trips(files, station_to_zone, top_zones, chunksize, min_trips)
+    flows, peaks, daily = aggregate_trips(files, station_to_zone, top_zones, chunksize, min_trips)
     profiles = build_profiles(station_points, center_frame, peaks)
     zones = zones.merge(profiles, on="cluster_id", validate="one_to_one")
-    flow_frame = build_kepler_map(zones, flows, output_path)
+    build_kepler_map(zones, flows, output_path, daily)
     if profiles_path is None:
         profiles_path = output_path.with_name("zone_profiles.csv")
     profiles_path.parent.mkdir(parents=True, exist_ok=True)
     profiles.to_csv(profiles_path, index=False)
     coverage = matched_endpoints / total_endpoints if total_endpoints else 0
-    return len(stations), len(top_zones), len(flow_frame), output_path.stat().st_size, coverage, len(missing_ids)
+    return len(stations), len(top_zones), len(flows), output_path.stat().st_size, coverage, len(missing_ids)
 
 
 def main():

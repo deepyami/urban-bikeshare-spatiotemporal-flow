@@ -1,0 +1,169 @@
+<style>
+  :root { color-scheme: dark; }
+  body { background: #0b1421; }
+  .flow-layout { display: flex; flex-direction: column; height: 100vh; }
+  #app { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  #flow-controls { font: 14px/1.4 Inter, system-ui, sans-serif; color: #e6edf7; background: #111a29;
+    padding: 9px 14px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+  #flow-controls label, #flow-controls .hours { display: inline-flex; align-items: center; gap: 7px; }
+  #flow-controls input, #flow-controls button { font: inherit; }
+  #flow-controls input[type=date], #flow-controls button { border: 1px solid #435269; background: #18283a;
+    color: #e6edf7; border-radius: 4px; padding: 3px 6px; }
+  #flow-controls input { accent-color: #49c9d5; }
+  #flow-controls input[type=range] { width: clamp(75px, 13vw, 160px); }
+  #hour-label { color: #ffb179; font-variant-numeric: tabular-nums; }
+  #flow-status { color: #bbcadb; font-size: 12px; }
+  #flow-controls button:disabled { opacity: .55; }
+  #day-profile { display: flex; align-items: stretch; gap: 2px; width: 100%; height: 22px; }
+  #day-profile:empty { display: none; }
+  #day-profile button { flex: 1; min-width: 0; border: 0; border-radius: 0; padding: 0;
+    background: linear-gradient(to top, #49c9d5 var(--volume), transparent var(--volume)); cursor: pointer; }
+  #day-profile button[aria-current=true] { border-bottom: 2px solid #ffb179;
+    background: linear-gradient(to top, #ffb179 var(--volume), transparent var(--volume)); }
+</style>
+<div class="flow-layout">
+  <section id="flow-controls" aria-label="按华盛顿当地出发时间查看跨区骑行">
+    <label>出发日期 <input id="flow-date" type="date" required></label>
+    <label><input id="aggregate-year" type="checkbox">全年汇总</label>
+    <div class="hours">
+      <label>小时 <input id="flow-hour" type="range" min="0" max="23" step="1" value="8"></label>
+      <output id="hour-label" for="flow-hour">08:00</output>
+      <button type="button" id="flow-play" disabled>播放</button>
+    </div>
+    <span id="flow-status" role="status">正在读取出行数据…</span>
+    <div id="day-profile" role="group" aria-label="各小时跨区骑行次数，点击查看该小时"></div>
+  </section>
+</div>
+<script id="od-metadata" type="application/json">__OD_METADATA__</script>
+<script>
+  // Move the Kepler mount into the space below the controls before React mounts.
+  document.querySelector('.flow-layout').append(document.getElementById('app'));
+  const od = JSON.parse(document.getElementById('od-metadata').textContent);
+  const dateField = document.getElementById('flow-date');
+  const annualField = document.getElementById('aggregate-year');
+  const hourField = document.getElementById('flow-hour');
+  const playButton = document.getElementById('flow-play');
+  const statusField = document.getElementById('flow-status');
+  const profile = document.getElementById('day-profile');
+  const dates = new Set(od.dates);
+  const centers = new Map(od.zones.features.map(({properties: p}) =>
+    [p.cluster_id, [p.center_lng, p.center_lat]]));
+  dateField.min = od.dates[0];
+  dateField.max = od.dates[od.dates.length - 1];
+  dateField.value = dateField.min;
+  let cacheKey, cachedData, selection = 0, hours, timer, drawMap;
+
+  function stopPlaying() {
+    clearInterval(timer);
+    timer = null;
+    playButton.textContent = '播放';
+  }
+  function drawHour() {
+    const hour = Number(hourField.value);
+    document.getElementById('hour-label').value = String(hour).padStart(2, '0') + ':00';
+    for (const bar of profile.children) bar.setAttribute('aria-current', Number(bar.value) === hour);
+    const triples = hours?.[hour] || [];
+    const rows = [];
+    let total = 0;
+    for (let i = 0; i < triples.length; i += 3) {
+      const [origin, dest, count] = triples.slice(i, i + 3);
+      rows.push([origin, dest, hour, count, ...centers.get(origin), ...centers.get(dest)]);
+      total += count;
+    }
+    if (drawMap) drawMap(rows);
+    if (hours) statusField.textContent = '华盛顿当地时间 · ' + total.toLocaleString() + ' 次跨区骑行';
+  }
+  function showProfile() {
+    const totals = hours.map(triples => {
+      let count = 0;
+      for (let i = 2; i < triples.length; i += 3) count += triples[i];
+      return count;
+    });
+    const peak = Math.max(1, ...totals);
+    profile.replaceChildren(...totals.map((count, hour) => {
+      const bar = document.createElement('button');
+      bar.type = 'button';
+      bar.value = hour;
+      bar.title = String(hour).padStart(2, '0') + ':00 · ' + count.toLocaleString() + ' 次跨区骑行';
+      bar.setAttribute('aria-label', bar.title);
+      bar.style.setProperty('--volume', (100 * count / peak) + '%');
+      bar.onclick = () => { hourField.value = hour; drawHour(); };
+      return bar;
+    }));
+  }
+  async function selectDate() {
+    const request = ++selection;
+    stopPlaying();
+    hours = null;
+    profile.replaceChildren();
+    playButton.disabled = hourField.disabled = true;
+    dateField.disabled = annualField.checked;
+    drawHour();
+    const date = dateField.value;
+    if (!annualField.checked && !dates.has(date)) {
+      statusField.textContent = '请选择有订单数据的日期（' + dateField.min + ' 至 ' + dateField.max + '）。';
+      return;
+    }
+    const key = annualField.checked ? 'annual' : date.slice(0, 7);
+    statusField.textContent = '正在读取出行数据…';
+    try {
+      if (key !== cacheKey) {
+        const response = await fetch(od.directory + '/' + key + '.json');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        if (request !== selection) return;
+        cachedData = data;
+        cacheKey = key;
+      }
+      hours = annualField.checked ? cachedData : cachedData[date];
+      if (hours?.length !== 24) throw new Error('Incomplete daily data');
+      showProfile();
+      playButton.disabled = hourField.disabled = false;
+      drawHour();
+    } catch (error) {
+      if (request !== selection) return;
+      hours = null;
+      statusField.textContent = '出行数据加载失败，请重新选择日期或刷新页面。';
+      console.error(error);
+    }
+  }
+  dateField.addEventListener('change', selectDate);
+  annualField.addEventListener('change', selectDate);
+  hourField.addEventListener('input', drawHour);
+  playButton.addEventListener('click', () => {
+    if (timer) return stopPlaying();
+    playButton.textContent = '暂停';
+    timer = setInterval(() => {
+      hourField.value = (Number(hourField.value) + 1) % 24;
+      drawHour();
+    }, 1000);
+  });
+  selectDate();
+</script>
+<script type="text/kepler-bootstrap">
+  (function connectMap() {
+    const fields = ['origin_cluster', 'dest_cluster', 'hour', 'trip_count', 'o_lng', 'o_lat', 'd_lng', 'd_lat']
+      .map((name, index) => ({name, type: index < 4 ? 'integer' : 'real'}));
+    const zones = {info: {id: 'Parking Zones', label: 'Parking zones'}, data: KeplerGl.processGeojson(od.zones)};
+    const info = {id: 'OD Flows', label: 'Hourly OD flows'};
+    function onReady() {
+      if (!store.getState().keplerGl.map) return;
+      unsubscribe();
+      let initialized = false;
+      drawMap = rows => {
+        const data = {fields, rows};
+        if (initialized) {
+          store.dispatch(KeplerGl.updateDataset(info.id, data));
+        } else {
+          store.dispatch(KeplerGl.addDataToMap({
+            datasets: [zones, {info, data}], config: od.config, options: {centerMap: false}
+          }));
+          initialized = true;
+        }
+      };
+      drawHour();
+    }
+    const unsubscribe = store.subscribe(onReady);
+    onReady();
+  })();
+</script>

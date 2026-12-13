@@ -29,7 +29,7 @@ End-to-end supervised learning with time-series validation, plus unsupervised zo
 | UCI hourly demand profile | Working days peak around 08:00, 17:00, and 18:00; non-working days around 12:00-14:00 |
 | 2012 Capital Bikeshare records | 2,028,911 trips; 191 historical station IDs |
 | Spatial coordinate coverage | 100% of trip endpoints matched in the supplied files: 185 station-ID matches, 1 unique exact-name match, and 5 geocoded fallbacks |
-| Interactive OD export | 110 frequent zones and 97,503 aggregated origin-destination-hour records; approximately 7 MiB HTML |
+| Interactive OD map | Select any of the 366 departure dates in 2012 and play its 24 local hours across the 110 busiest zones. The annual view contains 97,503 origin–destination–hour records. |
 
 ![Dashboard preview](assets/demo_preview.png)
 
@@ -98,7 +98,7 @@ The daily anomaly screen uses the median of the preceding seven complete days an
 
 The four quarterly 2012 trip files identify stations by ID and name. `code1.py` matches historical stations to the supplied GBFS station feed by ID, then by unique exact name. `code2.py` provides a confidence-filtered ArcGIS fallback for the remaining names. The local audit records each match method and confidence.
 
-`scripts/generate_od_map.py` projects station locations to EPSG:32618, applies K-Means clustering (150 clusters by default), retains the 110 busiest zones, and aggregates trips by origin zone, destination zone, and hour. Flows with fewer than two trips are omitted. The resulting compact dataset powers a Kepler.gl map with zone polygons, 3D arcs, and a 24-hour timeline.
+`scripts/generate_od_map.py` projects station locations to EPSG:32618 and applies K-Means (150 clusters by default). The map counts trips between the 110 busiest zones by Washington, D.C. departure date and clock hour. Choose a date, drag the hour slider or press play to see all 24 hours. Zero-trip hours show zero arcs. Daily views include single trips. The annual view sums each route by hour across the year and retains totals of at least two. Serve the HTML alongside `kepler_od_map_data/` over HTTP. The map loads the selected month on demand.
 
 The notebook inspects the four trip file headers and checks the lookup for `station_id`, `longitude` and `latitude`. It projects coordinates from EPSG:4326 to UTM zone 18N in meters. The table reproduces its K-Means comparison on 191 matched stations, with ten initializations and random seed 42 for each candidate. Inertia sums squared distances to cluster centers. The silhouette score measures how well a station fits its cluster relative to its nearest neighboring cluster.
 
