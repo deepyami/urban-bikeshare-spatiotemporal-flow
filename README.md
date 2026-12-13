@@ -31,7 +31,7 @@ End-to-end supervised learning with time-series validation, plus unsupervised zo
 | Spatial coordinate coverage | 100% of trip endpoints matched in the supplied files: 185 station-ID matches, 1 unique exact-name match, and 5 geocoded fallbacks |
 | Interactive OD map | Select any of the 366 departure dates in 2012 and play its 24 local hours across the 110 busiest zones. The annual view contains 97,503 origin–destination–hour records. |
 
-![Dashboard preview](assets/demo_preview.png)
+![Dashboard preview](assets/newdemo_review.png)
 
 ## Analysis design
 
